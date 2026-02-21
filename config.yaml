@@ -1,0 +1,53 @@
+# Job Search Configuration
+# Edit this file to customize your job search criteria
+
+search:
+    job_titles:
+        - 'Data'
+        - 'Software Engineer'
+        - 'Backend Engineer'
+        - 'Full Stack Engineer'
+    locations:
+        # - "San Francisco, CA"
+        # - "New York, NY"
+        - 'Houston, TX'
+        - 'Austin, TX'
+        - 'Remote'
+    keywords:
+        - 'Python'
+        - 'FastAPI'
+    exclude_keywords:
+        - '10+ years'
+        - 'Principal'
+        - 'Staff'
+    min_salary: 40000
+    remote_only: false
+    platforms:
+        # - indeed
+        # - linkedin
+        - greenhouse
+        # - lever  # Most Lever company slugs are outdated/inactive
+
+scheduler:
+    # How often to run searches (in hours)
+    interval_hours: 1
+    # Run immediately on startup
+    run_on_start: true
+
+browser:
+    # Set to true to see the browser window during automation (useful for debugging)
+    headless: true
+    # Seconds to wait between actions (random between min and max)
+    delay_min: 2
+    delay_max: 6
+
+app:
+    host: '127.0.0.1'
+    port: 8000
+    # Path to SQLite database
+    db_path: 'data/jobs.db'
+    # Max applications to submit per day (0 = unlimited)
+    max_daily_applications: 10
+    # API key for dashboard authentication (leave empty to disable)
+    # Generate one with: python -c "import secrets; print(secrets.token_hex(24))"
+    api_key: ""

@@ -1,0 +1,205 @@
+# ClaudeMoney — LLM Project Context
+
+> Python automated job hunter. Scrapes LinkedIn, Indeed, Greenhouse, and Lever; scores jobs 0–100 by relevance; presents them in a web dashboard for user review; auto-applies to approved jobs via Playwright browser automation.
+
+---
+
+## Quick Start
+
+```bash
+./start.sh                        # install deps, launch FastAPI at http://localhost:8000
+source .venv/bin/activate && uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+---
+
+## Directory Map
+
+```
+ClaudeMoney/
+├── backend/
+│   ├── main.py              Entry point: FastAPI app, APScheduler, run_scrapers(), run_apply_queue()
+│   ├── models.py            SQLAlchemy ORM: UserProfile, SearchConfig, Job, Application
+│   ├── database.py          Async SQLite engine setup, SessionLocal, init_db()
+│   ├── scorer.py            score_job(raw, profile, cfg) → int 0–100
+│   ├── config.py            Loads config.yaml; get_search_config(), get_scheduler_config(), get_app_config()
+│   ├── api/
+│   │   ├── jobs.py          GET /api/jobs, PATCH /api/jobs/{id}/status, GET /api/jobs/stats/summary
+│   │   ├── applications.py  GET /api/applications
+│   │   ├── profile.py       GET/PUT /api/profile, POST /api/profile/resume
+│   │   └── settings.py      GET/PUT /api/settings — reads/writes SearchConfig from DB
+│   ├── scrapers/
+│   │   ├── base.py          BaseScraper (abstract), RawJob dataclass, with_retry(), random_delay()
+│   │   ├── indeed.py        Playwright scraper — searches indeed.com per (title, location) pair
+│   │   ├── linkedin.py      Playwright scraper — Easy Apply jobs only; session saved to data/linkedin_session.json
+│   │   ├── greenhouse.py    httpx scraper — queries boards-api.greenhouse.io/v1/boards/{company}/jobs
+│   │   └── lever.py         httpx scraper — queries api.lever.co/v0/postings/{company}?mode=json
+│   └── appliers/
+│       ├── base.py          BaseApplier
+│       ├── indeed.py        Playwright form automation for Indeed Easy Apply
+│       ├── linkedin.py      Playwright form automation for LinkedIn Easy Apply
+│       ├── greenhouse.py    Playwright form automation for Greenhouse forms
+│       └── lever.py         Playwright form automation for Lever forms
+├── frontend/
+│   ├── index.html           Single-page dashboard — 4 tabs: Jobs, Applications, Profile, Settings
+│   └── static/
+│       ├── app.js           All frontend JS — fetch calls, rendering, tag inputs, loadSettings(), saveSettings()
+│       └── style.css        All CSS — dark theme, job cards, forms
+├── data/
+│   ├── jobs.db              SQLite database (auto-created; EXCLUDED from git)
+│   └── linkedin_session.json  LinkedIn cookies (auto-created; EXCLUDED from git)
+├── config.yaml              Initial config (overridden by DB SearchConfig at runtime)
+├── requirements.txt         Python deps
+├── start.sh                 Setup + launch script
+└── CLAUDE.md                Agent instructions (auto-loaded by Claude Code)
+```
+
+---
+
+## Data Flow
+
+```
+config.yaml (initial defaults)
+    ↓
+APScheduler → run_scrapers() every N hours   [backend/main.py]
+    ↓
+SearchConfig loaded from DB (overrides config.yaml)
+    ↓
+Scrapers run per enabled platform            [backend/scrapers/]
+  Indeed/LinkedIn: Playwright browser automation
+  Greenhouse/Lever: httpx JSON API (per-company endpoints)
+    ↓
+Cross-platform dedup by (company, title)
+Location scope filter applied (us_only / international / any)
+    ↓
+score_job(raw, profile, cfg) → 0–100         [backend/scorer.py]
+    ↓
+Jobs saved to SQLite jobs table (UNIQUE on platform+external_id)
+    ↓
+Dashboard: user approves jobs               [frontend/]
+→ Application record created (status=queued)
+    ↓
+run_apply_queue() → Appliers fill forms     [backend/appliers/]
+    ↓
+Application status updated: applied / failed
+```
+
+---
+
+## Database Schema
+
+### `user_profile`
+| Column | Type | Notes |
+|---|---|---|
+| name, email, phone, location | String | Personal info for form auto-fill |
+| linkedin_url | String | |
+| resume_path | String | Path to uploaded PDF |
+| skills | Text (JSON) | e.g. `["Python","FastAPI"]` |
+| years_experience | Integer | |
+| cover_letter_template | Text | Use `{company}` and `{role}` placeholders |
+
+### `search_config`
+| Column | Type | Notes |
+|---|---|---|
+| job_titles | Text (JSON) | e.g. `["Software Engineer","Backend Engineer"]` |
+| locations | Text (JSON) | e.g. `["Houston, TX","Remote"]` |
+| keywords | Text (JSON) | Required keywords; OR match |
+| exclude_keywords | Text (JSON) | Any match → score penalty |
+| min_salary | Integer | |
+| remote_only | Boolean | |
+| platforms | Text (JSON) | `["indeed","linkedin","greenhouse","lever"]` |
+| location_scope | String | `"any"` \| `"us_only"` \| `"international"` |
+| target_companies | Text (JSON) | If non-empty, Greenhouse/Lever only query these |
+
+### `jobs`
+| Column | Type | Notes |
+|---|---|---|
+| platform | String | `indeed` \| `linkedin` \| `greenhouse` \| `lever` |
+| external_id | String | Platform's own ID; UNIQUE with platform |
+| title, company, location | String | |
+| description | Text | Full job description (plain text) |
+| salary_text | String | Raw salary string from listing |
+| url | String | Direct link to job posting |
+| score | Integer | 0–100 relevance score |
+| status | String | `new` \| `approved` \| `rejected` |
+| found_at | DateTime | UTC timestamp |
+
+### `applications`
+| Column | Type | Notes |
+|---|---|---|
+| job_id | FK → jobs.id | |
+| status | String | `queued` → `applying` → `applied` / `failed` |
+| applied_at | DateTime | |
+| error_log | Text | Playwright error if failed |
+| notes | Text | |
+
+---
+
+## API Endpoints
+
+```
+GET  /api/jobs?status=new&platform=indeed&min_score=50&offset=0&limit=20
+PATCH /api/jobs/{id}/status    body: {"status": "approved"}
+GET  /api/jobs/stats/summary   → {jobs: {new,approved,rejected}, applications: {queued,applying,applied,failed}}
+
+GET  /api/applications
+
+GET  /api/profile
+PUT  /api/profile              body: UserProfile fields
+POST /api/profile/resume       multipart PDF upload
+
+GET  /api/settings
+PUT  /api/settings             body: SearchConfig fields
+
+GET  /api/scrape/now           trigger scrape (background task)
+GET  /api/scrape/progress      → {running, platform, company, jobs_found, ...}
+GET  /api/status               → {last_scrape, next_scrape}
+GET  /api/apply/run            trigger apply queue (background task)
+GET  /api/bootstrap            → {api_key} for frontend auth header
+
+Full docs: http://localhost:8000/docs
+```
+
+---
+
+## Key Patterns
+
+### Settings override hierarchy
+1. `config.yaml` → loaded at startup as fallback defaults
+2. `SearchConfig` DB row → always used at scrape time (overrides config.yaml)
+3. Frontend `PUT /api/settings` → writes to DB SearchConfig
+
+### How scrapers work
+- **Indeed / LinkedIn**: Playwright drives Chromium, builds search URL with `q={title}&l={location}`, paginates, extracts job cards
+- **Greenhouse / Lever**: httpx async HTTP client, queries per-company JSON endpoints, filters by title keyword and location keyword client-side
+- All scrapers return `list[RawJob]` (dataclass: platform, external_id, title, company, location, description, salary_text, url)
+
+### Scoring (scorer.py)
+- Title match: +30 pts (exact), +0–15 pts (word overlap)
+- Keyword match: +0–30 pts (skill/keyword coverage %)
+- Exclude keyword match: −50 pts
+- Location match: +20 pts (exact), +10 pts (remote fallback)
+- Remote only penalty: −30 pts if not remote
+- Salary match: +20 pts if salary_text ≥ min_salary
+
+### Adding a new company (Greenhouse/Lever)
+Edit `DEFAULT_COMPANIES` in `backend/scrapers/greenhouse.py` or `backend/scrapers/lever.py`.
+Or set `target_companies` via Settings UI / `PUT /api/settings`.
+
+### Adding a new scraper platform
+1. Create `backend/scrapers/{platform}.py` extending `BaseScraper`
+2. Implement `search(job_titles, locations, on_progress=None) -> list[RawJob]`
+3. Add `if "{platform}" in platforms:` block in `run_scrapers()` in `backend/main.py`
+4. Add checkbox to Settings UI in `frontend/index.html`
+
+### LinkedIn session
+LinkedIn requires one-time manual login:
+1. Set `browser.headless: false` in `config.yaml`
+2. Trigger a scan — Chromium opens, log in manually
+3. Session saved to `data/linkedin_session.json` (chmod 600) — reused automatically
+
+---
+
+## Stack
+- Python 3.14+, FastAPI + uvicorn (async), SQLAlchemy 2.x async + aiosqlite
+- Playwright (Chromium), APScheduler, httpx, Vanilla JS (no build step)

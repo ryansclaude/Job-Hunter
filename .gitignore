@@ -1,0 +1,50 @@
+# ── User data & credentials ──────────────────────────────────────────────────
+data/
+*.db
+*.sqlite
+*.sqlite3
+*_session.json
+*.pdf
+
+# ── Virtual environment ───────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+ENV/
+
+# ── Python cache ──────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+.Python
+
+# ── Environment variables ─────────────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+
+# ── macOS ─────────────────────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+
+# ── Claude Code ───────────────────────────────────────────────────────────────
+.claude/settings.local.json
+
+# ── Playwright ────────────────────────────────────────────────────────────────
+.playwright_installed
+
+# ── ccusage ───────────────────────────────────────────────────────────────────
+ccusage*
+.ccusage*
+
+# ── Build / dist ──────────────────────────────────────────────────────────────
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.coverage

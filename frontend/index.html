@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClaudeMoney — Job Hunter</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+<div id="toast-container" class="toast-container"></div>
+
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">Claude<span>Money</span></div>
+    <div class="nav-item active" data-tab="jobs" onclick="showTab('jobs')">
+      <span class="icon">🔍</span> Jobs
+    </div>
+    <div class="nav-item" data-tab="applications" onclick="showTab('applications')">
+      <span class="icon">📋</span> Applications
+    </div>
+    <div class="nav-item" data-tab="profile" onclick="showTab('profile')">
+      <span class="icon">👤</span> Profile
+    </div>
+    <div class="nav-item" data-tab="settings" onclick="showTab('settings')">
+      <span class="icon">⚙️</span> Settings
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <div class="main">
+    <!-- Topbar -->
+    <div class="topbar">
+      <div class="topbar-title" id="tab-title">Job Queue</div>
+      <div class="topbar-actions">
+        <span class="status-dot" id="status-bar">Loading status...</span>
+        <button class="btn btn-ghost" onclick="triggerScrape()">🔄 Scan Now</button>
+        <button class="btn btn-primary" onclick="triggerApply()">🚀 Apply Queue</button>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- ===== JOBS TAB ===== -->
+      <div id="tab-jobs" class="tab-content">
+        <!-- Stats -->
+        <div class="stats-bar">
+          <div class="stat-card">
+            <div class="stat-label">New Jobs</div>
+            <div class="stat-value blue" id="stat-new">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Approved</div>
+            <div class="stat-value yellow" id="stat-approved">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Applied</div>
+            <div class="stat-value green" id="stat-applied">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Failed</div>
+            <div class="stat-value red" id="stat-failed">—</div>
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="filters">
+          <select class="filter-select" id="filter-status" onchange="applyFilters()">
+            <option value="new">New</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+            <option value="">All</option>
+          </select>
+          <select class="filter-select" id="filter-platform" onchange="applyFilters()">
+            <option value="">All platforms</option>
+            <option value="indeed">Indeed</option>
+            <option value="linkedin">LinkedIn</option>
+            <option value="greenhouse">Greenhouse</option>
+            <option value="lever">Lever</option>
+          </select>
+          <input type="number" class="filter-input" id="filter-score" placeholder="Min score" style="width:110px" onchange="applyFilters()" />
+        </div>
+
+        <div id="jobs-list" class="jobs-grid">
+          <div class="empty-state"><div class="icon">⏳</div><p>Loading...</p></div>
+        </div>
+      </div>
+
+      <!-- ===== APPLICATIONS TAB ===== -->
+      <div id="tab-applications" class="tab-content" style="display:none">
+        <div class="section-title">Application History</div>
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Job Title</th>
+              <th>Company</th>
+              <th>Platform</th>
+              <th>Status</th>
+              <th>Applied</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody id="apps-tbody">
+            <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:40px">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ===== PROFILE TAB ===== -->
+      <div id="tab-profile" class="tab-content" style="display:none">
+        <div class="section-title">Your Profile</div>
+        <p style="color:var(--muted);font-size:0.85rem;margin-bottom:20px">
+          This information is used to auto-fill job application forms.
+        </p>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Full Name</label>
+            <input class="form-input" id="p-name" placeholder="Jane Smith" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input class="form-input" id="p-email" type="email" placeholder="jane@example.com" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Phone</label>
+            <input class="form-input" id="p-phone" placeholder="+1 (555) 000-0000" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Location (City, State)</label>
+            <input class="form-input" id="p-location" placeholder="San Francisco, CA" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">LinkedIn URL</label>
+            <input class="form-input" id="p-linkedin" placeholder="https://linkedin.com/in/yourhandle" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Years of Experience</label>
+            <input class="form-input" id="p-years" type="number" min="0" placeholder="3" />
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Skills (press Enter to add)</label>
+            <div class="tag-input-container" id="skills-container">
+              <input class="tag-input" id="skills-input" placeholder="Python, React, SQL..."
+                onkeydown="tagInputKeydown(event, 'skills-container', 'skills-input')" />
+            </div>
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Cover Letter Template <span style="color:var(--muted)">(use {company} and {role})</span></label>
+            <textarea class="form-textarea" id="p-cover" rows="5"
+              placeholder="Dear Hiring Team at {company}, I'm excited to apply for the {role} position..."></textarea>
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="section-title">Resume</div>
+        <div class="upload-zone" id="resume-zone">
+          📄 Drag & drop your resume PDF here, or click to upload
+        </div>
+        <input type="file" id="resume-file" accept=".pdf" style="display:none" />
+
+        <hr class="divider" />
+        <button class="btn btn-primary" onclick="saveProfile()">💾 Save Profile</button>
+      </div>
+
+      <!-- ===== SETTINGS TAB ===== -->
+      <div id="tab-settings" class="tab-content" style="display:none">
+        <div class="section-title">Search Settings</div>
+        <p style="color:var(--muted);font-size:0.85rem;margin-bottom:20px">
+          Configure what jobs to search for. Changes take effect on the next scan.
+        </p>
+
+        <div class="alert">
+          ⚠️ <div>
+            <strong>LinkedIn requires manual login.</strong>
+            After starting the server, visit <code>http://localhost:8000</code>,
+            then trigger a LinkedIn scan — a browser window will open for you to log in once.
+            Your session is saved automatically for future runs.
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group full">
+            <label class="form-label">Job Titles (press Enter to add)</label>
+            <div class="tag-input-container" id="titles-container">
+              <input class="tag-input" id="titles-input" placeholder="Software Engineer, Backend Engineer..."
+                onkeydown="tagInputKeydown(event, 'titles-container', 'titles-input')" />
+            </div>
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Locations (press Enter to add)</label>
+            <div class="tag-input-container" id="locations-container">
+              <input class="tag-input" id="locations-input" placeholder="San Francisco, CA · Remote..."
+                onkeydown="tagInputKeydown(event, 'locations-container', 'locations-input')" />
+            </div>
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Required Keywords (press Enter to add)</label>
+            <div class="tag-input-container" id="keywords-container">
+              <input class="tag-input" id="keywords-input" placeholder="Python, FastAPI..."
+                onkeydown="tagInputKeydown(event, 'keywords-container', 'keywords-input')" />
+            </div>
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Exclude Keywords (press Enter to add)</label>
+            <div class="tag-input-container" id="exclude-container">
+              <input class="tag-input" id="exclude-input" placeholder="10+ years, Principal..."
+                onkeydown="tagInputKeydown(event, 'exclude-container', 'exclude-input')" />
+            </div>
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Target Companies — Greenhouse &amp; Lever (press Enter to add)</label>
+            <p style="color:var(--muted);font-size:0.8rem;margin:2px 0 6px">Leave empty to search all default companies. Enter company slugs (e.g. <code>stripe</code>, <code>vercel</code>).</p>
+            <div class="tag-input-container" id="companies-container">
+              <input class="tag-input" id="companies-input" placeholder="stripe, vercel, openai..."
+                onkeydown="tagInputKeydown(event, 'companies-container', 'companies-input')" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Location Scope</label>
+            <select class="form-input" id="s-location-scope">
+              <option value="any">Any (US + International)</option>
+              <option value="us_only">US Only</option>
+              <option value="international">International Only</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Minimum Salary ($)</label>
+            <input class="form-input" id="s-salary" type="number" placeholder="120000" />
+          </div>
+          <div class="form-group" style="justify-content:flex-end;padding-bottom:8px">
+            <label class="form-label">Remote Only</label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.9rem">
+              <input type="checkbox" id="s-remote" />
+              Only show remote jobs
+            </label>
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Enabled Platforms</label>
+            <div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:4px">
+              <label style="display:flex;gap:8px;align-items:center;cursor:pointer;font-size:0.88rem">
+                <input type="checkbox" id="p-indeed" checked /> Indeed
+              </label>
+              <label style="display:flex;gap:8px;align-items:center;cursor:pointer;font-size:0.88rem">
+                <input type="checkbox" id="p-linkedin" checked /> LinkedIn
+              </label>
+              <label style="display:flex;gap:8px;align-items:center;cursor:pointer;font-size:0.88rem">
+                <input type="checkbox" id="p-greenhouse" checked /> Greenhouse
+              </label>
+              <label style="display:flex;gap:8px;align-items:center;cursor:pointer;font-size:0.88rem">
+                <input type="checkbox" id="p-lever" checked /> Lever
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <hr class="divider" />
+        <button class="btn btn-primary" onclick="saveSettings()">💾 Save Settings</button>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<script src="/static/app.js"></script>
+</body>
+</html>
