@@ -13,12 +13,26 @@ class Base(DeclarativeBase):
     pass
 
 
+async def _run_migrations(conn):
+    """Idempotent schema migrations for columns added after initial release."""
+    from sqlalchemy import text
+    migrations = [
+        "ALTER TABLE jobs ADD COLUMN min_experience INTEGER",
+    ]
+    for sql in migrations:
+        try:
+            await conn.execute(text(sql))
+        except Exception:
+            pass  # column already exists — OperationalError on SQLite
+
+
 async def init_db():
     """Create all tables on startup."""
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     async with engine.begin() as conn:
         from backend import models  # noqa: F401 — ensure models are imported
         await conn.run_sync(Base.metadata.create_all)
+        await _run_migrations(conn)
 
 
 async def get_db():

@@ -3,7 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, desc
+from sqlalchemy import select, desc, or_, func
 from backend.database import get_db
 from backend.models import Job, Application
 
@@ -49,6 +49,7 @@ def _job_to_dict(job: Job) -> dict:
         "status": job.status,
         "found_at": job.found_at.isoformat() if job.found_at else "",
         "application_status": app_status,
+        "min_experience": job.min_experience,
     }
 
 
@@ -57,6 +58,9 @@ async def list_jobs(
     status: Optional[str] = Query(None),
     platform: Optional[str] = Query(None),
     min_score: int = Query(0),
+    location: Optional[str] = Query(None),
+    keywords: Optional[str] = Query(None),
+    max_experience: Optional[int] = Query(None),
     limit: int = Query(50),
     offset: int = Query(0),
     db: AsyncSession = Depends(get_db),
@@ -68,6 +72,19 @@ async def list_jobs(
         stmt = stmt.where(Job.platform == platform)
     if min_score:
         stmt = stmt.where(Job.score >= min_score)
+    if location:
+        stmt = stmt.where(func.lower(Job.location).contains(location.lower()))
+    if keywords:
+        kw = keywords.lower()
+        stmt = stmt.where(or_(
+            func.lower(Job.title).contains(kw),
+            func.lower(Job.description).contains(kw),
+        ))
+    if max_experience is not None:
+        stmt = stmt.where(or_(
+            Job.min_experience == None,          # noqa: E711
+            Job.min_experience <= max_experience,
+        ))
     stmt = stmt.offset(offset).limit(limit)
     result = await db.execute(stmt)
     jobs = result.scalars().all()

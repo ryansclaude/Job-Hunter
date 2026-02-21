@@ -79,6 +79,9 @@
             <option value="lever">Lever</option>
           </select>
           <input type="number" class="filter-input" id="filter-score" placeholder="Min score" style="width:110px" onchange="applyFilters()" />
+          <input type="text" class="filter-input" id="filter-location" placeholder="Location" style="width:130px" oninput="applyFilters()" />
+          <input type="text" class="filter-input" id="filter-keywords" placeholder="Keywords" style="width:130px" oninput="applyFilters()" />
+          <input type="number" class="filter-input" id="filter-max-exp" placeholder="Max yrs exp" style="width:115px" min="0" onchange="applyFilters()" />
         </div>
 
         <div id="jobs-list" class="jobs-grid">

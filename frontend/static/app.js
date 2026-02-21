@@ -3,7 +3,7 @@ const API = "";
 
 // ---- State ----
 let currentTab = "jobs";
-let jobFilters = { status: "new", platform: "", min_score: 0, offset: 0 };
+let jobFilters = { status: "new", platform: "", min_score: 0, location: "", keywords: "", max_experience: "", offset: 0 };
 let profileData = {};
 let settingsData = {};
 let _apiKey = "";
@@ -77,6 +77,9 @@ async function loadJobs() {
   if (jobFilters.status) params.set("status", jobFilters.status);
   if (jobFilters.platform) params.set("platform", jobFilters.platform);
   if (jobFilters.min_score) params.set("min_score", jobFilters.min_score);
+  if (jobFilters.location) params.set("location", jobFilters.location);
+  if (jobFilters.keywords) params.set("keywords", jobFilters.keywords);
+  if (jobFilters.max_experience !== "") params.set("max_experience", jobFilters.max_experience);
   params.set("offset", jobFilters.offset);
   params.set("limit", 20);
 
@@ -125,6 +128,9 @@ function buildJobCard(job) {
         <span>🏢 ${job.company}</span>
         <span>📍 ${job.location || "—"}</span>
         ${job.salary_text ? `<span>💰 ${job.salary_text}</span>` : ""}
+        ${job.min_experience != null
+            ? `<span class="badge badge-exp">${job.min_experience}+ yrs exp</span>`
+            : ""}
         <span class="badge badge-platform">${job.platform}</span>
         ${statusBadge}
         ${job.application_status ? `<span class="badge badge-applied">🚀 ${job.application_status}</span>` : ""}
@@ -162,6 +168,9 @@ function applyFilters() {
   jobFilters.status = document.getElementById("filter-status").value;
   jobFilters.platform = document.getElementById("filter-platform").value;
   jobFilters.min_score = parseInt(document.getElementById("filter-score").value) || 0;
+  jobFilters.location = document.getElementById("filter-location").value.trim();
+  jobFilters.keywords = document.getElementById("filter-keywords").value.trim();
+  jobFilters.max_experience = document.getElementById("filter-max-exp").value.trim();
   jobFilters.offset = 0;
   loadJobs();
 }

@@ -24,6 +24,7 @@ from sqlalchemy.exc import IntegrityError
 from backend.database import init_db, SessionLocal
 from backend.models import Job, Application, UserProfile, SearchConfig
 from backend.scorer import score_job
+from backend.experience import extract_min_experience
 from backend.config import get_scheduler_config, get_search_config, get_app_config
 
 logging.basicConfig(level=logging.INFO)
@@ -195,6 +196,7 @@ async def run_scrapers():
                 score=score_job(raw, profile, cfg) if profile and cfg else 50,
                 status="new",
                 found_at=datetime.utcnow(),
+                min_experience=extract_min_experience(raw.description),
             )
             try:
                 async with db.begin_nested():

@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Optional
 from sqlalchemy import Integer, String, Boolean, DateTime, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from backend.database import Base
@@ -49,6 +50,7 @@ class Job(Base):
     url: Mapped[str] = mapped_column(String, default="")
     score: Mapped[int] = mapped_column(Integer, default=0)              # 0–100 relevance
     status: Mapped[str] = mapped_column(String, default="new")          # new | approved | rejected
+    min_experience: Mapped[int] = mapped_column(Integer, nullable=True, default=None)  # minimum years required
     found_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     application: Mapped["Application"] = relationship("Application", back_populates="job", uselist=False, lazy="selectin")
